@@ -42,7 +42,7 @@ function techzone_fast_shipping_badge()
     // قیمت محصول را می‌گیریم
     $price = $product->get_price();
 
-    // شرط: فقط اگر قیمت بیشتر از ۱۰ میلیون تومان (۱۰۰,۰۰۰,۰۰۰ ریال یا ۱۰,۰۰۰,۰۰۰ تومان بسته به واحد سایتت) بود
+    // نمایش پیام ارسال سریع برای محصولات با قیمت ۱۰ میلیون تومان یا بیشتر
     if ($price >= 10000000) {
         echo '<div style="margin: 10px 0; padding: 8px 12px; background: #fff3cd; border: 1px solid #ffeeba; border-radius: 6px; color: #856404; font-size: 13px; font-weight: bold;">
                 🚀 ارسال فوق‌سریع برای سفارش‌های بالای ۱۰ میلیون تک‌زون
@@ -108,10 +108,21 @@ add_action('woocommerce_product_options_general_product_data', 'techzone_add_war
 // ۲. ذخیره مقدار وارد شده در دیتابیس وردپرس موقع ذخیره محصول
 function techzone_save_warranty_custom_field($post_id)
 {
-    // چک می‌کنیم اگر مقداری ارسال شده بود، تمیزش کن (Sanitize) و ذخیره کن
+    // بررسی دسترسی: فقط کسی که اجازه ویرایش این محصول رو داره بتونه تغییر بده
+    if (! current_user_can('edit_post', $post_id)) {
+        return;
+    }
+
     if (isset($_POST['_techzone_warranty_text'])) {
-        $warranty_value = sanitize_text_field($_POST['_techzone_warranty_text']);
-        update_post_meta($post_id, '_techzone_warranty_text', $warranty_value);
+        // حذف اسلش‌های خودکار وردپرس و سپس ایمن‌سازی متن
+        $warranty_value = sanitize_text_field(wp_unslash($_POST['_techzone_warranty_text']));
+
+        // اگر متنی وارد شده بود ذخیره کن، اگر خالی شده بود از دیتابیس حذفش کن
+        if (! empty($warranty_value)) {
+            update_post_meta($post_id, '_techzone_warranty_text', $warranty_value);
+        } else {
+            delete_post_meta($post_id, '_techzone_warranty_text');
+        }
     }
 }
 add_action('woocommerce_process_product_meta', 'techzone_save_warranty_custom_field');
