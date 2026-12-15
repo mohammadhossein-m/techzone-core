@@ -126,3 +126,21 @@ function techzone_save_warranty_custom_field($post_id)
     }
 }
 add_action('woocommerce_process_product_meta', 'techzone_save_warranty_custom_field');
+
+
+// ۸. ذخیره گارانتی در جزئیات سفارش (Order Item Meta) هنگام تسویه‌حساب
+function techzone_add_warranty_to_order_items($item, $cart_item_key, $values, $order)
+{
+    // دریافت آیدی محصولی که در این ردیف سفارش قرار دارد
+    $product_id = $item->get_product_id();
+
+    // خواندن متن گارانتی ذخیره‌شده برای این محصول
+    $warranty = get_post_meta($product_id, '_techzone_warranty_text', true);
+
+    // اگر گارانتی خالی نبود، آن را به عنوان متادیتا به آیتم سفارش اضافه کن
+    if (! empty($warranty)) {
+        // نام نمایشی فیلد در فاکتور و پنل سفارش، و مقدار آن
+        $item->add_meta_data('گارانتی کالا', $warranty, true);
+    }
+}
+add_action('woocommerce_checkout_create_order_line_item', 'techzone_add_warranty_to_order_items', 10, 4);
