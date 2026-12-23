@@ -29,7 +29,7 @@ function techzone_custom_cart_button_text($text)
 add_filter('woocommerce_product_single_add_to_cart_text', 'techzone_custom_cart_button_text');
 
 
-// پیام ارسال سریع قبل از توضیح کوتاه
+// پیام ارسال سریع قبل از توضیح کوتاه (کاملاً پویا و متصل به پنل تنظیمات)
 function techzone_fast_shipping_badge()
 {
     global $product;
@@ -39,13 +39,19 @@ function techzone_fast_shipping_badge()
         return;
     }
 
-    // قیمت محصول را می‌گیریم
-    $price = $product->get_price();
+    // ۱. خواندن حداقل قیمت از دیتابیس (اگر تنظیم نشده بود، پیش‌فرض ۱۰ میلیون)
+    $min_price = get_option('techzone_fast_shipping_min_price', 10000000);
 
-    // نمایش پیام ارسال سریع برای محصولات با قیمت ۱۰ میلیون تومان یا بیشتر
-    if ($price >= 10000000) {
+    // ۲. قیمت محصول را می‌گیریم
+    $price = (float) $product->get_price();
+
+    // ۳. مقایسه قیمت محصول با تنظیمات پویا
+    if ($price >= $min_price) {
+        // سه رقم سه رقم جدا کردن عدد برای نمایش زیبا (مثلاً ۲۰,۰۰۰,۰۰۰)
+        $formatted_price = number_format($min_price);
+
         echo '<div style="margin: 10px 0; padding: 8px 12px; background: #fff3cd; border: 1px solid #ffeeba; border-radius: 6px; color: #856404; font-size: 13px; font-weight: bold;">
-                🚀 ارسال فوق‌سریع برای سفارش‌های بالای ۱۰ میلیون تک‌زون
+                🚀 ارسال فوق‌سریع برای سفارش‌های بالای ' . esc_html($formatted_price) . ' تومان تک‌زون
               </div>';
     }
 }
@@ -144,3 +150,86 @@ function techzone_add_warranty_to_order_items($item, $cart_item_key, $values, $o
     }
 }
 add_action('woocommerce_checkout_create_order_line_item', 'techzone_add_warranty_to_order_items', 10, 4);
+
+
+
+// ۹. ایجاد منوی تنظیمات اختصاصی تک‌زون در پیشخوان وردپرس
+add_action('admin_menu', 'techzone_register_settings_menu');
+
+function techzone_register_settings_menu()
+{
+    add_menu_page(
+        'تنظیمات تک‌زون',
+        'تنظیمات تک‌زون',
+        'manage_options',
+        'techzone-settings',
+        'techzone_render_settings_page',
+        'dashicons-admin-generic',
+        58
+    );
+}
+
+// ثبت فیلد تنظیمات در دیتابیس وردپرس (Settings API)
+add_action('admin_init', 'techzone_register_custom_settings');
+
+function techzone_register_custom_settings()
+{
+    // ثبت کلید تنظیمات جدید در گروه techzone_settings_group
+    register_setting(
+        'techzone_settings_group',             // گروه تنظیمات
+        'techzone_fast_shipping_min_price',   // نام کلید در جدول wp_options
+        array(
+            'type'              => 'integer',
+            'sanitize_callback' => 'absint',   // امنیت: فقط عدد صحیح مثبت بپذیرد
+            'default'           => 10000000,   // مقدار پیش‌فرض: ۱۰ میلیون تومان
+        )
+    );
+}
+
+// نمایش محتوای صفحه و فرم تنظیمات
+function techzone_render_settings_page()
+{
+    // دریافت مقدار فعلی از دیتابیس (اگر نبود، مقدار پیش‌فرض ۱۰ میلیون)
+    $current_min_price = get_option('techzone_fast_shipping_min_price', 10000000);
+?>
+    <div class="wrap">
+        <h1>تنظیمات اختصاصی فروشگاه تک‌زون</h1>
+        <p>پیکربندی قوانین خودکار فروشگاه و ارسال سفارش‌ها</p>
+
+        <!-- پیام موفقیت‌آمیز بودن ذخیره توسط وردپرس -->
+        <?php settings_errors(); ?>
+
+        <form method="post" action="options.php">
+            <?php
+            // تولید فیلدهای امنیتی مخفی (Nonces) و گروه تنظیمات به صورت خودکار توسط وردپرس
+            settings_fields('techzone_settings_group');
+            ?>
+
+            <table class="form-table" role="presentation">
+                <tbody>
+                    <tr>
+                        <th scope="row">
+                            <label for="techzone_fast_shipping_min_price">حداقل مبلغ برای ارسال سریع (تومان)</label>
+                        </th>
+                        <td>
+                            <input
+                                name="techzone_fast_shipping_min_price"
+                                type="number"
+                                id="techzone_fast_shipping_min_price"
+                                value="<?php echo esc_attr($current_min_price); ?>"
+                                class="regular-text"
+                                step="100000" />
+                            <p class="description">محصولاتی که قیمت آن‌ها برابر یا بیشتر از این مقدار باشد، نشان «ارسال سریع» را دریافت می‌کنند.</p>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <?php
+            // دکمه استاندارد ذخیره وردپرس
+            submit_button('ذخیره تنظیمات');
+            ?>
+        </form>
+    </div>
+<?php
+}
