@@ -39,13 +39,21 @@ function techzone_fast_shipping_badge()
         return;
     }
 
-    // ۱. خواندن حداقل قیمت از دیتابیس (اگر تنظیم نشده بود، پیش‌فرض ۱۰ میلیون)
+    // ۱. بررسی وضعیت فعال بودن قابلیت از پنل تنظیمات
+    $is_enabled = get_option('techzone_fast_shipping_enable', 1);
+
+    // ۲. اگر مدیر در پنل تیک را برداشته بود، بلافاصله از تابع خارج شو
+    if (! $is_enabled) {
+        return;
+    }
+
+    // ۳. خواندن حداقل قیمت از دیتابیس (اگر تنظیم نشده بود، پیش‌فرض ۱۰ میلیون)
     $min_price = get_option('techzone_fast_shipping_min_price', 10000000);
 
-    // ۲. قیمت محصول را می‌گیریم
+    // ۴. قیمت محصول را می‌گیریم
     $price = (float) $product->get_price();
 
-    // ۳. مقایسه قیمت محصول با تنظیمات پویا
+    // ۵. مقایسه قیمت محصول با تنظیمات پویا
     if ($price >= $min_price) {
         // سه رقم سه رقم جدا کردن عدد برای نمایش زیبا (مثلاً ۲۰,۰۰۰,۰۰۰)
         $formatted_price = number_format($min_price);
@@ -55,6 +63,7 @@ function techzone_fast_shipping_badge()
               </div>';
     }
 }
+
 add_action(
     'woocommerce_single_product_summary',
     'techzone_fast_shipping_badge',
@@ -174,7 +183,7 @@ add_action('admin_init', 'techzone_register_custom_settings');
 
 function techzone_register_custom_settings()
 {
-    // ثبت کلید تنظیمات جدید در گروه techzone_settings_group
+    // ۱. ثبت فیلد کف قیمت ارسال سریع (عددی)
     register_setting(
         'techzone_settings_group',             // گروه تنظیمات
         'techzone_fast_shipping_min_price',   // نام کلید در جدول wp_options
@@ -184,7 +193,19 @@ function techzone_register_custom_settings()
             'default'           => 10000000,   // مقدار پیش‌فرض: ۱۰ میلیون تومان
         )
     );
+
+    // ۲. ثبت فیلد وضعیت روشن/خاموش بودن ارسال سریع (بولیَن - بله/خیر)
+    register_setting(
+        'techzone_settings_group',             // در همان گروه تنظیمات ذخیره می‌شود
+        'techzone_fast_shipping_enable',      // نام کلید وضعیت در دیتابیس
+        array(
+            'type'              => 'boolean',
+            'sanitize_callback' => 'rest_sanitize_boolean', // امنیت: تبدیل ورودی به true یا false استاندارد
+            'default'           => 1,                       // مقدار پیش‌فرض: روشن (فعال)
+        )
+    );
 }
+
 
 // نمایش محتوای صفحه و فرم تنظیمات
 function techzone_render_settings_page()
@@ -222,6 +243,30 @@ function techzone_render_settings_page()
                             <p class="description">محصولاتی که قیمت آن‌ها برابر یا بیشتر از این مقدار باشد، نشان «ارسال سریع» را دریافت می‌کنند.</p>
                         </td>
                     </tr>
+                    <!-- ردیف چک‌باکس فعال/غیرفعال‌سازی ارسال سریع -->
+                    <tr>
+                        <th scope="row">
+                            <label for="techzone_fast_shipping_enable">وضعیت سرویس ارسال سریع</label>
+                        </th>
+                        <td>
+                            <?php
+                            // دریافت وضعیت فعلی از دیتابیس (پیش‌فرض 1 یعنی فعال)
+                            $is_enabled = get_option('techzone_fast_shipping_enable', 1);
+                            ?>
+                            <label>
+                                <input
+                                    type="checkbox"
+                                    id="techzone_fast_shipping_enable"
+                                    name="techzone_fast_shipping_enable"
+                                    value="1"
+                                    <?php checked(1, $is_enabled); // اگر در دیتابیس 1 بود تیک بزن 
+                                    ?> />
+                                فعال‌سازی نمایش نشان و پیام ارسال سریع در سایت
+                            </label>
+                            <p class="description">با برداشتن این تیک، بدون حذف تنظیمات قیمت، نمایش این قابلیت موقتاً خاموش می‌شود.</p>
+                        </td>
+                    </tr>
+
                 </tbody>
             </table>
 
