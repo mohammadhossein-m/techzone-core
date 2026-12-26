@@ -278,3 +278,59 @@ function techzone_render_settings_page()
     </div>
 <?php
 }
+
+
+function techzone_show_product_features()
+{
+    // ۱. دسترسی به محصولی که کاربر الان در صفحه‌شه
+    global $product;
+    if (!$product) {
+        return;
+    }
+
+    // ۲. لیست مزایای ثابت
+    $features = [
+        [
+            'title' => 'گارانتی معتبر',
+            'desc'  => '۱۸ ماهه شرکتی و اصالت کالا',
+            'color' => '#16a34a',
+        ],
+        [
+            'title' => 'روش ارسال',
+            'desc'  => 'پست پیشتاز ویژه تک‌زون',
+            'color' => '#0284c7',
+        ],
+        [
+            'title' => 'ضمانت رضایت',
+            'desc'  => '۷ روز مهلت تست و بازگشت وجه',
+            'color' => '#ea580c',
+        ],
+    ];
+
+    // ۳. شرط داینامیک: اگر قیمت محصول بالای ۱۰ میلیون تومان (۱۰۰۰۰۰۰۰) بود
+    if ((float) $product->get_price() >= 10000000) {
+        // با دستور [] به انتهای آرایه یک عضو جدید اضافه می‌کنیم (Push)
+        $features[] = [
+            'title' => 'خدمات VIP',
+            'desc'  => 'ارسال رایگان + تست سلامت پیش از تحویل',
+            'color' => '#9333ea', // رنگ بنفش ویژه
+        ];
+    }
+
+    // ۴. نمایش در خروجی
+    echo '<div style="margin-top: 15px; padding: 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;">';
+    echo '<strong style="color: #1e293b; display: block; margin-bottom: 10px; font-size: 14px;">مزایای خرید از تک‌زون:</strong>';
+    echo '<ul style="margin: 0; padding-right: 20px; font-size: 13px; line-height: 2.2;">';
+
+    foreach ($features as $item) {
+        echo '<li>';
+        echo '<strong style="color: ' . esc_attr($item['color']) . ';">' . esc_html($item['title']) . ': </strong>';
+        echo '<span style="color: #475569;">' . esc_html($item['desc']) . '</span>';
+        echo '</li>';
+    }
+
+    echo '</ul>';
+    echo '</div>';
+}
+
+add_action('woocommerce_after_add_to_cart_form', 'techzone_show_product_features');
