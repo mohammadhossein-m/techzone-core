@@ -593,11 +593,87 @@ function techzone_render_review_tab_content()
         while ($review_query->have_posts()) {
             $review_query->the_post();
 
-            echo '<div class="techzone-product-review-content" style="line-height: 1.8; color: #333;">';
-            echo '<h3 style="margin-bottom: 15px; color: #1e293b;">' . esc_html(get_the_title()) . '</h3>';
-            the_content(); // چاپ متن کامل بررسی که با ویرایشگر وردپرس نوشته بودی
+            $review_id = get_the_ID();
+            // تعداد لایک‌های فعلی رو از جدول postmeta می‌خونیم؛ اگه هنوز ثبتی نباشه 0 می‌ذاریم
+            $likes_count = (int) get_post_meta($review_id, '_techzone_review_likes', true);
+
+            echo '<div class="techzone-product-review-content" style="line-height: 1.8; font-size: 15px;">';
+            echo '<h3 style="margin-bottom: 15px;">' . esc_html(get_the_title()) . '</h3>';
+            the_content();
+
+            // --- بخش دکمه تعاملی لایک ---
+            echo '<div class="techzone-review-feedback" style="margin-top: 25px; padding-top: 15px; border-top: 1px dashed #ddd;">';
+            echo '<p style="margin-bottom: 8px; font-weight: bold;">آیا این بررسی برای شما مفید بود؟</p>';
+            echo '<button type="button" class="techzone-like-btn button" data-review-id="' . esc_attr($review_id) . '" style="cursor: pointer;">';
+            echo '👍 بله، مفید بود (<span class="like-count">' . esc_html($likes_count) . '</span>)';
+            echo '</button>';
+            echo '<span class="techzone-like-message" style="margin-right: 10px; font-size: 13px; color: #2e7d32;"></span>';
+            echo '</div>';
+            // ---------------------------
+
             echo '</div>';
         }
         wp_reset_postdata();
+    }
+}
+
+
+// --- ثبت اکشن‌های ای‌جکس برای کاربران لاگین و مهمان ---
+add_action('wp_ajax_techzone_like_review', 'techzone_handle_review_like_ajax');
+add_action('wp_ajax_nopriv_techzone_like_review', 'techzone_handle_review_like_ajax');
+
+function techzone_handle_review_like_ajax()
+{
+    // ۱. بررسی امنیتی Nonce (تو گام بعدی این نانس رو از فرانت می‌فرستیم)
+    check_ajax_referer('techzone_like_nonce_action', 'security');
+
+    // ۲. گرفتن و تمیزکاری شناسه بررسی
+    $review_id = isset($_POST['review_id']) ? absint($_POST['review_id']) : 0;
+
+    // بررسی اینکه آیا آیدی معتبره و واقعاً پست‌تایپ نقد و بررسیه؟
+    if (! $review_id || get_post_type($review_id) !== 'techzone_review') {
+        wp_send_json_error([
+            'message' => 'شناسه بررسی نامعتبر است.',
+        ]);
+    }
+
+    // ۳. خواندن لایک فعلی و یکی اضافه کردن به آن
+    $current_likes = (int) get_post_meta($review_id, '_techzone_review_likes', true);
+    $new_likes     = $current_likes + 1;
+
+    // ذخیره در دیتابیس
+    update_post_meta($review_id, '_techzone_review_likes', $new_likes);
+
+    // ۴. ارسال پاسخ موفقیت‌آمیز به صورت JSON به فرانت‌اند
+    wp_send_json_success([
+        'new_likes' => $new_likes,
+        'message'   => 'نظر شما ثبت شد، ممنون!',
+    ]);
+}
+
+// --- لود کردن فایل جاوااسکریپت و ارسال اطلاعات Ajax به آن ---
+add_action('wp_enqueue_scripts', 'techzone_enqueue_review_like_script');
+
+function techzone_enqueue_review_like_script()
+{
+    // فقط در صورتی اسکریپت لود شود که در صفحه تکی محصول باشیم
+    if (is_product()) {
+        wp_enqueue_script(
+            'techzone-review-like',
+            plugin_dir_url(__FILE__) . 'assets/js/techzone-review-like.js',
+            ['jquery'], // وابسته به jQuery وردپرس
+            '1.0.0',
+            true // لود در انتهای بادی (فوتر)
+        );
+
+        // ارسال متغیرهای لازم (آدرس ایجکس و توکن نانس) به داخل جاوااسکریپت
+        wp_localize_script(
+            'techzone-review-like',
+            'techzoneReviewAjax', // نام شیء جاوااسکریپت
+            [
+                'ajax_url' => admin_url('admin-ajax.php'),
+                'nonce'    => wp_create_nonce('techzone_like_nonce_action'),
+            ]
+        );
     }
 }
