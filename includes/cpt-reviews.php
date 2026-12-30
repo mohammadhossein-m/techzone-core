@@ -222,10 +222,15 @@ function techzone_render_review_tab_content()
             the_content();
 
             // --- بخش دکمه تعاملی لایک ---
+            // ۱. بررسی وضعیت لایک کاربر از دیتابیس اختصاصی
+            $has_liked = techzone_has_user_liked_review($review_id);
+            $disabled_attr = $has_liked ? 'disabled' : '';
+            $liked_text = $has_liked ? 'شما قبلاً این بررسی را پسندیده‌اید' : '👍 بله، مفید بود';
+
             echo '<div class="techzone-review-feedback" style="margin-top: 25px; padding-top: 15px; border-top: 1px dashed #ddd;">';
             echo '<p style="margin-bottom: 8px; font-weight: bold;">آیا این بررسی برای شما مفید بود؟</p>';
-            echo '<button type="button" class="techzone-like-btn button" data-review-id="' . esc_attr($review_id) . '" style="cursor: pointer;">';
-            echo '👍 بله، مفید بود (<span class="like-count">' . esc_html($likes_count) . '</span>)';
+            echo '<button type="button" class="techzone-like-btn button" data-review-id="' . esc_attr($review_id) . '" ' . $disabled_attr . ' style="cursor: pointer;">';
+            echo '<span class="like-btn-text">' . esc_html($liked_text) . '</span> (<span class="like-count">' . esc_html($likes_count) . '</span>)';
             echo '</button>';
             echo '<span class="techzone-like-message" style="margin-right: 10px; font-size: 13px; color: #2e7d32;"></span>';
             echo '</div>';
@@ -244,7 +249,7 @@ add_action('wp_ajax_nopriv_techzone_like_review', 'techzone_handle_review_like_a
 
 function techzone_handle_review_like_ajax()
 {
-    // ۱. بررسی امنیتی Nonce (تو گام بعدی این نانس رو از فرانت می‌فرستیم)
+    // ۱. بررسی امنیتی Nonce
     check_ajax_referer('techzone_like_nonce_action', 'security');
 
     // ۲. گرفتن و تمیزکاری شناسه بررسی
@@ -257,17 +262,34 @@ function techzone_handle_review_like_ajax()
         ]);
     }
 
-    // ۳. خواندن لایک فعلی و یکی اضافه کردن به آن
+    // ۳. دریافت شناسه یکتای رأی‌دهنده (کاربر لاگین یا کوکی مهمان)
+    $voter_identifier = techzone_get_voter_identifier();
+
+    // ۴. چک کردن در دیتابیس: آیا قبلاً لایک کرده؟
+    if (techzone_has_user_liked_review($review_id, $voter_identifier)) {
+        wp_send_json_error([
+            'message' => 'شما قبلاً به این بررسی رأی داده‌اید.',
+        ]);
+    }
+
+    // ۵. ثبت لایک در جدول اختصاصی دیتابیس
+    $recorded = techzone_record_review_like($review_id, $voter_identifier);
+
+    if (! $recorded) {
+        wp_send_json_error([
+            'message' => 'خطایی در ثبت رای رخ داد. لطفاً دوباره تلاش کنید.',
+        ]);
+    }
+
+    // ۶. افزایش شمارنده کل لایک‌ها در post_meta
     $current_likes = (int) get_post_meta($review_id, '_techzone_review_likes', true);
     $new_likes     = $current_likes + 1;
-
-    // ذخیره در دیتابیس
     update_post_meta($review_id, '_techzone_review_likes', $new_likes);
 
-    // ۴. ارسال پاسخ موفقیت‌آمیز به صورت JSON به فرانت‌اند
+    // ۷. ارسال پاسخ موفقیت‌آمیز به کلاینت
     wp_send_json_success([
         'new_likes' => $new_likes,
-        'message'   => 'نظر شما ثبت شد، ممنون!',
+        'message'   => 'نظر شما با موفقیت ثبت شد، ممنون!',
     ]);
 }
 
