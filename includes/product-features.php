@@ -33,15 +33,15 @@ function techzone_fast_shipping_badge()
     }
 
     // ۱. بررسی وضعیت فعال بودن قابلیت از پنل تنظیمات
-    $is_enabled = get_option('techzone_fast_shipping_enable', 1);
+    $is_enabled = get_option('techzone_enable_fast_shipping', 'yes');
 
     // ۲. اگر مدیر در پنل تیک را برداشته بود، بلافاصله از تابع خارج شو
-    if (! $is_enabled) {
+    if ($is_enabled !== 'yes') {
         return;
     }
 
     // ۳. خواندن حداقل قیمت از دیتابیس (اگر تنظیم نشده بود، پیش‌فرض ۱۰ میلیون)
-    $min_price = get_option('techzone_fast_shipping_min_price', 10000000);
+    $min_price = get_option('techzone_fast_shipping_threshold', 15000000);
 
     // ۴. قیمت محصول را می‌گیریم
     $price = (float) $product->get_price();
@@ -181,13 +181,15 @@ function techzone_show_product_features()
         ],
     ];
 
-    // ۳. شرط داینامیک: اگر قیمت محصول بالای ۱۰ میلیون تومان (۱۰۰۰۰۰۰۰) بود
-    if ((float) $product->get_price() >= 10000000) {
-        // با دستور [] به انتهای آرایه یک عضو جدید اضافه می‌کنیم (Push)
+    // ۳. شرط داینامیک: فقط در صورتی که قابلیت فعال باشد و قیمت محصول به سقف برسد
+    $is_shipping_enabled = get_option('techzone_enable_fast_shipping', 'yes');
+    $vip_threshold       = (float) get_option('techzone_fast_shipping_threshold', 15000000);
+
+    if ($is_shipping_enabled === 'yes' && (float) $product->get_price() >= $vip_threshold) {
         $features[] = [
             'title' => 'خدمات VIP',
             'desc'  => 'ارسال رایگان + تست سلامت پیش از تحویل',
-            'color' => '#9333ea', // رنگ بنفش ویژه
+            'color' => '#9333ea',
         ];
     }
 
