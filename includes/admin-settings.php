@@ -75,6 +75,10 @@ function techzone_render_settings_page()
                     </th>
                     <td>
                         <input
+                            type="hidden"
+                            name="techzone_enable_fast_shipping"
+                            value="no">
+                        <input
                             type="checkbox"
                             id="techzone_enable_fast_shipping"
                             name="techzone_enable_fast_shipping"
