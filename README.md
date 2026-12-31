@@ -53,20 +53,22 @@ techzone-core/
 ├── README.md                          # Engineering documentation
 └── techzone-core.php                  # Main bootstrapper & activation lifecycle
 
+```
 
-💻 Installation & Setup
+## 💻 Installation & Setup
 Clone this repository into your WordPress plugin directory:
-bash
+```bash
    cd wp-content/plugins/
    git clone https://github.com/mohammadhossein-m/techzone-core.git
-   
+   ```
 Activate the plugin via WordPress Admin > Plugins > Installed Plugins.
 Upon activation, dbDelta() will automatically build the wp_techzone_review_likes table schema.
-🏷️ Shortcode Usage
-text
+## 🏷️ Shortcode Usage
+```text
 [techzone_review id="REVIEW_POST_ID"]
 [techzone_review product_id="WOOCOMMERCE_PRODUCT_ID"]
-👨‍💻 Author
+```
+## 👨‍💻 Author
 Mohammadhossein Morad
 Computer Engineering Student & WordPress Developer
 GitHub Profile
