@@ -1,46 +1,72 @@
-# TechZone Core Features 🚀
+# 🚀 TechZone Core (WordPress Plugin)
 
-A custom WordPress/WooCommerce plugin tailored for the **TechZone** e-commerce store, implementing custom business logic, conditional pricing rules, dynamic product tabs, secure custom meta fields, and dynamic administration controls.
+> **TechZone Core** is a robust, modular, and performance-oriented WordPress extension developed to supercharge WooCommerce stores with custom product highlights, technical review workflows, and optimized interactions.
 
----
-
-## 🛠️ Features
-
-### 1. Front-End Enhancements & Logic
-- **Custom Guarantee Badge:** Displays a warranty notice on single product pages via `woocommerce_after_add_to_cart_button`.
-- **Custom Add-to-Cart Button Text:** Dynamically alters the call-to-action button text using `woocommerce_product_single_add_to_cart_text`.
-- **Conditional Fast Shipping Notice:** Displays an express delivery badge for high-tier products above a dynamic price threshold via `woocommerce_single_product_summary`.
-
-### 2. Custom Meta Fields & Tabs
-- **Dynamic Warranty Custom Field & Product Tab:**
-  - Dedicated warranty input in WooCommerce product general data tab (`woocommerce_product_options_general_product_data`).
-  - Role/capability checks (`current_user_can('edit_post')`) to enforce authorization.
-  - Sanitization and unslashing (`wp_unslash` & `sanitize_text_field`).
-  - Database optimization via `update_post_meta` / `delete_post_meta`.
-  - Injects dynamic tab into product pages (`woocommerce_product_tabs`) with secure output escaping (`esc_html`) and fallback defaults.
-- **Order Item Meta Integration:** Persists product warranty data into WooCommerce order items (`woocommerce_checkout_create_order_line_item`) to keep historical records permanent in admin order view.
-
-### 3. Dynamic Store Settings (Admin Panel)
-- **Custom Admin Menu:** Registered via `admin_menu` and `add_menu_page` with strict `manage_options` capability check.
-- **Settings API Integration:** Options registered via `admin_init` and `register_setting` using `techzone_settings_group`.
-- **Dynamic Fast Shipping Threshold:** Configurable minimum price threshold with `absint` data sanitization and formatted currency output.
-- **Toggle Feature:** Checkbox to globally enable or disable the fast shipping badge across the store using `rest_sanitize_boolean` and `checked()` helper.
+![WordPress](https://img.shields.io/badge/WordPress-6.x-blue?logo=wordpress)
+![WooCommerce](https://img.shields.io/badge/WooCommerce-Compatible-purple?logo=woocommerce)
+![PHP](https://img.shields.io/badge/PHP-7.4%2B%20%7C%208.x-777BB4?logo=php)
+![Version](https://img.shields.io/badge/Release-v1.0.0-green)
 
 ---
 
-## 🔒 Security Best Practices
+## 📌 Key Architectural Highlights & Engineering Decisions
 
-- Direct script access prevention using `ABSPATH`.
-- Granular capability checks (`manage_options`, `current_user_can`).
-- CSRF protection using WordPress nonce tokens (`settings_fields`).
-- Strict data sanitization on input (`absint`, `sanitize_text_field`, `rest_sanitize_boolean`, `wp_unslash`).
-- Safe output escaping on rendering (`esc_html`, `esc_attr`).
+### 1. High-Performance Review Likes (Dedicated SQL Architecture)
+* **Problem:** Storing user interactions/likes in WordPress `post_meta` leads to severe race conditions, metadata table bloat, and poor indexing at scale.
+* **Solution:** Engineered a dedicated MySQL table (`wp_techzone_review_likes`) using `dbDelta()` upon plugin activation.
+* **Integrity & Speed:** Enforced a composite `UNIQUE KEY (review_id, voter_identifier)` directly at the database engine level to mathematically prevent duplicate voting.
+* **Hybrid Identity Tracking:** Uses WordPress `user_id` for authenticated members and falls back to cryptographically secure `UUID` tokens stored in `HttpOnly` cookies for guest users.
+
+### 2. Custom Post Type & Flexible Shortcode Engine
+* Implemented a dedicated Custom Post Type (`techzone_review`) linked seamlessly to WooCommerce products via custom metadata.
+* Built the `[techzone_review]` shortcode using **PHP Output Buffering** (`ob_start` / `ob_get_clean`) ensuring zero output leaks.
+* Supports dual resolution: by direct review ID (`id="123"`) or parent product ID (`product_id="15"`).
+* **Conditional Asset Loading:** Dynamic asset registration (`wp_register_script`) to ensure CSS/JS bundles load *only* when the review tab or shortcode is actively rendered.
+
+### 3. WooCommerce Integrations & Business Logic
+* **Dynamic Badges:** Threshold-driven logic for "Fast Shipping" badges based on product price, fully configurable from the admin dashboard.
+* **Cart & Checkout Enhancements (`cart-extras.php`):** Custom dynamic notices, guarantee highlights, and checkout-level value messaging integrated directly via WooCommerce action hooks.
+* **Dedicated Admin Panel (`admin-settings.php`):** Clean administrative settings powered by the WordPress Options API for real-time site-wide configuration.
+
+### 4. Security First (Defense-in-Depth)
+* **CSRF Mitigation:** Nonce verification across all AJAX endpoints (`check_ajax_referer`).
+* **Input Sanitization:** Strict data sanitization via `absint()`, `sanitize_text_field()`, and array whitelisting.
+* **SQL Injection Prevention:** 100% prepared queries using `$wpdb->prepare()`.
+* **Output Escaping:** Strict contextual escaping using `esc_html()`, `esc_attr()`, and `wp_kses_post()`.
 
 ---
 
-## 📦 Installation & Setup
+## 📁 Modular Directory Structure
+```text
+techzone-core/
+├── assets/
+│   ├── css/
+│   │   └── techzone-admin.css
+│   └── js/
+│       └── techzone-review-like.js    # AJAX like handler with debounce/disable states
+├── includes/
+│   ├── admin-settings.php             # Settings API & admin panel management
+│   ├── cart-extras.php                # WooCommerce cart & checkout business logic
+│   ├── cpt-reviews.php                # Custom Post Type, Tabs & Shortcode renderers
+│   ├── database.php                   # Custom SQL table migrations & secure queries
+│   └── product-features.php           # Dynamic badges & product hook handlers
+├── README.md                          # Engineering documentation
+└── techzone-core.php                  # Main bootstrapper & activation lifecycle
 
-1. Clone or place the `techzone-core` directory into your WordPress plugins directory: `wp-content/plugins/`.
-2. Ensure **WooCommerce** is installed and active.
-3. Activate **TechZone Core Features** from **WP Admin > Plugins**.
-4. Configure warranty per product via edit screen, or manage storewide shipping rules from **TechZone Settings** in the WordPress admin menu.
+
+💻 Installation & Setup
+Clone this repository into your WordPress plugin directory:
+bash
+   cd wp-content/plugins/
+   git clone https://github.com/mohammadhossein-m/techzone-core.git
+   
+Activate the plugin via WordPress Admin > Plugins > Installed Plugins.
+Upon activation, dbDelta() will automatically build the wp_techzone_review_likes table schema.
+🏷️ Shortcode Usage
+text
+[techzone_review id="REVIEW_POST_ID"]
+[techzone_review product_id="WOOCOMMERCE_PRODUCT_ID"]
+👨‍💻 Author
+Mohammadhossein Morad
+Computer Engineering Student & WordPress Developer
+GitHub Profile
