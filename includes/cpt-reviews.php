@@ -298,24 +298,107 @@ add_action('wp_enqueue_scripts', 'techzone_enqueue_review_like_script');
 
 function techzone_enqueue_review_like_script()
 {
-    // فقط در صورتی اسکریپت لود شود که در صفحه تکی محصول باشیم
-    if (is_product()) {
-        wp_enqueue_script(
-            'techzone-review-like',
-            plugins_url('assets/js/techzone-review-like.js', dirname(__FILE__)),
-            ['jquery'], // وابسته به jQuery وردپرس
-            '1.0.0',
-            true // لود در انتهای بادی (فوتر)
-        );
+    // اسکریپت رو ثبت (Register) می‌کنیم تا هر جا لازم بود Enqueue بشه
+    wp_register_script(
+        'techzone-review-like',
+        plugins_url('assets/js/techzone-review-like.js', dirname(__FILE__)),
+        ['jquery'],
+        '1.0.0',
+        true
+    );
 
-        // ارسال متغیرهای لازم (آدرس ایجکس و توکن نانس) به داخل جاوااسکریپت
-        wp_localize_script(
-            'techzone-review-like',
-            'techzoneReviewAjax', // نام شیء جاوااسکریپت
-            [
-                'ajax_url' => admin_url('admin-ajax.php'),
-                'nonce'    => wp_create_nonce('techzone_like_nonce_action'),
-            ]
-        );
+    wp_localize_script(
+        'techzone-review-like',
+        'techzoneReviewAjax',
+        [
+            'ajax_url' => admin_url('admin-ajax.php'),
+            'nonce'    => wp_create_nonce('techzone_like_nonce_action'),
+        ]
+    );
+
+    // اگر در صفحه تک‌محصول بود، حتما لودش کن
+    if (is_product()) {
+        wp_enqueue_script('techzone-review-like');
     }
 }
+
+
+// ==========================================
+// ۴. ساخت شورت‌کد اختصاصی نقد و بررسی
+// کاربرد: [techzone_review id="12"] یا [techzone_review product_id="350"]
+// ==========================================
+
+function techzone_render_review_shortcode($atts)
+{
+    // الف) تنظیم مقادیر پیش‌فرض با استاندارد وردپرس
+    $atts = shortcode_atts(
+        [
+            'id'         => 0, // آیدی مستقیم پست نقد
+            'product_id' => 0, // یا آیدی محصول ووکامرس
+        ],
+        $atts,
+        'techzone_review'
+    );
+
+    $review_id  = absint($atts['id']);
+    $product_id = absint($atts['product_id']);
+
+    // ب) اگر آیدی محصول داده شده بود، آیدی نقد متصل بهش رو پیدا کن
+    if (!$review_id && $product_id) {
+        $found_reviews = get_posts([
+            'post_type'      => 'techzone_review',
+            'posts_per_page' => 1,
+            'post_status'    => 'publish',
+            'fields'         => 'ids',
+            'meta_query'     => [
+                [
+                    'key'     => '_techzone_related_product_id',
+                    'value'   => $product_id,
+                    'compare' => '=',
+                ],
+            ],
+        ]);
+
+        if (!empty($found_reviews)) {
+            $review_id = $found_reviews[0];
+        }
+    }
+
+    // اگر باز هم نقدی پیدا نشد یا آیدی معتبر نبود
+    if (!$review_id || get_post_type($review_id) !== 'techzone_review' || get_post_status($review_id) !== 'publish') {
+        return ''; // خروجی خالی بده تا صفحه خراب نشه
+    }
+
+    // ج) شروع خروجی با بافر PHP (استاندارد شورت‌کدها)
+    ob_start();
+
+    // اطمینان از لود شدن اسکریپت لایک اگر در صفحه‌ای غیر از محصول باشیم
+    wp_enqueue_script('techzone-review-like');
+
+    $review_post = get_post($review_id);
+    $likes_count = (int) get_post_meta($review_id, '_techzone_review_likes', true);
+    $has_liked   = techzone_has_user_liked_review($review_id);
+    $disabled    = $has_liked ? 'disabled' : '';
+    $liked_text  = $has_liked ? 'شما قبلاً این بررسی را پسندیده‌اید' : '👍 بله، مفید بود';
+
+?>
+    <div class="techzone-shortcode-review" style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 20px; margin: 20px 0; background: #fafafa;">
+        <h3 style="margin-top: 0; color: #1e293b;"><?php echo esc_html($review_post->post_title); ?></h3>
+
+        <div class="techzone-review-body" style="line-height: 1.8; color: #334155;">
+            <?php echo wp_kses_post(apply_filters('the_content', $review_post->post_content)); ?>
+        </div>
+
+        <div class="techzone-review-feedback" style="margin-top: 20px; padding-top: 15px; border-top: 1px dashed #cbd5e1;">
+            <p style="margin-bottom: 8px; font-weight: bold; font-size: 14px;">آیا این بررسی برای شما مفید بود؟</p>
+            <button type="button" class="techzone-like-btn button" data-review-id="<?php echo esc_attr($review_id); ?>" <?php echo $disabled; ?> style="cursor: pointer;">
+                <span class="like-btn-text"><?php echo esc_html($liked_text); ?></span> (<span class="like-count"><?php echo esc_html($likes_count); ?></span>)
+            </button>
+            <span class="techzone-like-message" style="margin-right: 10px; font-size: 13px; color: #2e7d32;"></span>
+        </div>
+    </div>
+<?php
+
+    return ob_get_clean();
+}
+add_shortcode('techzone_review', 'techzone_render_review_shortcode');
